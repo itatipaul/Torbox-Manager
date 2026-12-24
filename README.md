@@ -8,6 +8,18 @@ Unofficial native Linux desktop client for [TorBox](https://torbox.app). Not aff
 
 The project is being prepared for a public Linux-first release. Contributions, bug reports, and feature requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before participating.
 
+## Screenshots
+
+<img width="1920" height="1043" alt="signin" src="https://github.com/user-attachments/assets/1a043d8b-b90d-45ed-9d27-9f9577c970f3" />
+
+<img width="1915" height="997" alt="overview" src="https://github.com/user-attachments/assets/6f7736ac-85e7-44d5-ad7b-49f525c5aaec" />
+
+<img width="1920" height="999" alt="library" src="https://github.com/user-attachments/assets/6486cba8-17d0-413f-a26b-546d2b88e3f2" />
+
+<img width="1920" height="997" alt="library-details" src="https://github.com/user-attachments/assets/89364360-9f95-4fdc-ad15-48a0b63f1dfe" />
+
+<img width="1920" height="999" alt="preferences" src="https://github.com/user-attachments/assets/5652d010-0c33-4907-a628-826d16967db4" />
+
 
 ## Run
 
