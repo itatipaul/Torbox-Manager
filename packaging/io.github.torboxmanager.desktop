@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=TorBox Manager
+GenericName=TorBox client
+Comment=Unofficial client for TorBox: manage downloads, add magnets, torrents and NZBs
+Exec=torbox-manager %U
+Icon=io.github.torboxmanager
+Terminal=false
+Categories=Network;FileTransfer;P2P;GTK;
+Keywords=torbox;torrent;usenet;magnet;nzb;debrid;
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;application/x-nzb;
+StartupNotify=true
+StartupWMClass=io.github.torboxmanager

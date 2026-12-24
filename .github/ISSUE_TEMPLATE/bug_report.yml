@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a reproducible problem in TorBox Manager
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Never include API keys, session tokens, signed download URLs, passwords, or private account data."
+  - type: input
+    id: version
+    attributes:
+      label: TorBox Manager version
+      placeholder: 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Linux distribution and version
+      placeholder: Debian 13 / Kali Rolling / Fedora 43
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop environment / session
+      placeholder: GNOME on Wayland
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest reliable sequence of steps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or screenshots
+      description: Review carefully and redact all credentials, signed URLs, email addresses, and private data.

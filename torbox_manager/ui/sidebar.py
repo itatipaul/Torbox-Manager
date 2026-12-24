@@ -1,0 +1,192 @@
+"""Left sidebar."""
+from __future__ import annotations
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Gtk  # noqa: E402
+
+
+from ..models import Download, PLAN_NAMES, StatusGroup, UserInfo  # noqa: E402
+from ..store import Store  # noqa: E402
+from .widgets import Dot, SpeedGraph  # noqa: E402
+
+
+def _fmt_speed(bps: float) -> str:
+    for unit in ("B/s", "KB/s", "MB/s", "GB/s"):
+        if bps < 1024 or unit == "GB/s":
+            return f"{bps:.1f} {unit}" if unit != "B/s" else f"{int(bps)} {unit}"
+        bps /= 1024
+
+
+class Sidebar(Gtk.Box):
+    def __init__(self, downloads: list[Download] | None = None, user: UserInfo | None = None, on_filter=None, on_navigate=None):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, width_request=178)
+        self.add_css_class("tbm-sidebar")
+        self.set_hexpand(False)
+        self._downloads = downloads or []
+        self._user = user or UserInfo()
+        self._store = None
+        self.on_filter = on_filter
+        self.on_navigate = on_navigate
+        self.active_filter = "all"
+        self.active_page = "dashboard"
+        self.transfer_count = 0
+        self._build()
+
+    def update(self, store: Store) -> None:
+        self._store = store
+        self._downloads = list(store.items.values())
+        self._user = store.user
+        child = self.get_first_child()
+        while child:
+            nxt = child.get_next_sibling()
+            self.remove(child)
+            child = nxt
+        self._build()
+
+    def _build(self):
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        inner.set_margin_top(8); inner.set_margin_bottom(8)
+        inner.set_margin_start(8); inner.set_margin_end(8)
+
+        for label, count, page in [
+            ("Overview", 0, "dashboard"),
+            ("Library", len(self._downloads), "library"),
+            ("Transfers", self.transfer_count, "transfers"),
+            ("Feeds", 0, "feeds"), ("WebDAV", 0, "webdav"),
+            ("Automations", 0, "automations"), ("Tools", 0, "tools"),
+        ]:
+            inner.append(self._nav_row(label, count, page))
+
+        inner.append(self._section("Status"))
+        slot_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        slot_box.set_margin_start(10); slot_box.set_margin_end(10)
+        used = self._user.active_slots
+        total = self._user.total_slots
+        slot_line = Gtk.Box(spacing=6)
+        lbl = Gtk.Label(label=f"{used} active downloads" if not total else f"{used} of {total} slots used", xalign=0)
+        lbl.add_css_class("count")
+        slot_line.append(lbl)
+        slot_box.append(slot_line)
+        seg = Gtk.Box(spacing=2)
+        for i in range(total):
+            p = Gtk.Box(width_request=8, height_request=8)
+            p.add_css_class("dot")
+            p.add_css_class("active" if i < used else "queued")
+            seg.append(p)
+        slot_box.append(seg)
+        inner.append(slot_box)
+
+        for grp, label in [
+            (StatusGroup.ACTIVE, "Active"),
+            (StatusGroup.READY, "Ready"),
+            (StatusGroup.DOWNLOADING, "Downloading"),
+            (StatusGroup.SEEDING, "Seeding"),
+            (StatusGroup.QUEUED, "Queued"),
+            (StatusGroup.INACTIVE, "Inactive"),
+            (StatusGroup.AIRLOCKED, "Airlocked"),
+        ]:
+            if grp == StatusGroup.ACTIVE:
+                n = sum(1 for d in self._downloads
+                        if d.status_group in (StatusGroup.DOWNLOADING, StatusGroup.SEEDING))
+            else:
+                n = sum(1 for d in self._downloads if d.status_group == grp)
+            inner.append(self._filter_row(label, grp.value, n))
+
+        inner.append(self._section("Type"))
+        for label, kind in [("Torrents", "torrent"), ("Usenet", "usenet"), ("Web", "web")]:
+            n = sum(1 for d in self._downloads if d.kind.value == kind)
+            inner.append(self._filter_row(label, kind, n))
+
+        scroll.set_child(inner)
+        self.append(scroll)
+        self.append(self._speed_panel())
+        self.append(self._account_footer())
+
+    def _section(self, text: str) -> Gtk.Label:
+        lbl = Gtk.Label(label=text, xalign=0)
+        lbl.add_css_class("section-label")
+        return lbl
+
+    def _nav_row(self, label: str, count: int, page: str | None) -> Gtk.Button:
+        row = Gtk.Box(spacing=8)
+        row.append(Gtk.Label(label=label, xalign=0, hexpand=True))
+        if count:
+            c = Gtk.Label(label=str(count)); c.add_css_class("count"); row.append(c)
+        btn = Gtk.Button(child=row, has_frame=False)
+        btn.add_css_class("nav-item")
+        if page is None:                       # placeholders for features that do not exist yet
+            btn.set_sensitive(False); btn.set_tooltip_text("Not available yet")
+            return btn
+        if page == self.active_page: btn.add_css_class("active")
+        btn.connect("clicked", lambda *_: self._choose_page(page))
+        return btn
+
+    def _choose_page(self, page: str) -> None:
+        self.active_page = page
+        if page == "library": self._choose_filter("all")
+        elif self.on_navigate: self.on_navigate(page)
+
+    def _filter_row(self, label: str, style_class: str, count: int) -> Gtk.Button:
+        row = Gtk.Box(spacing=8)
+        row.append(Dot(style_class))
+        row.append(Gtk.Label(label=label, xalign=0, hexpand=True))
+        c = Gtk.Label(label=str(count)); c.add_css_class("count"); row.append(c)
+        btn = Gtk.Button(child=row, has_frame=False)
+        btn.add_css_class("nav-item")
+        if self.active_page == "library" and style_class == self.active_filter: btn.add_css_class("active")
+        btn.connect("clicked", lambda *_: self._choose_filter(style_class))
+        return btn
+
+    def _choose_filter(self, key: str) -> None:
+        self.active_filter = key; self.active_page = "library"
+        if self.on_filter: self.on_filter(key)
+
+    def _speed_panel(self) -> Gtk.Box:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box.add_css_class("speed-panel")
+        dl = sum(d.download_speed for d in self._downloads)
+        ul = sum(d.upload_speed for d in self._downloads)
+        line = Gtk.Box(spacing=10)
+        for text in (f"↓ {_fmt_speed(dl)}", f"↑ {_fmt_speed(ul)}"):
+            lbl = Gtk.Label(label=text)
+            lbl.add_css_class("speed-value")
+            line.append(lbl)
+        box.append(line)
+
+        graph = SpeedGraph()
+        if self._store:
+            for value in self._store.down_history:
+                graph.push(value)
+        box.append(graph)
+
+        running = [d for d in self._downloads if d.download_speed]
+        top = max(running, key=lambda d: d.download_speed, default=None)
+        fastest = Gtk.Label(
+            label=f"{top.name[:22]}  {top.progress * 100:.0f}%" if top else "No active transfers",
+            xalign=0,
+        )
+        fastest.add_css_class("count")
+        box.append(fastest)
+        return box
+
+    def _account_footer(self) -> Gtk.Button:
+        row = Gtk.Box(spacing=8)
+        row.add_css_class("account-footer")
+        account_name = self._user.email or self._user.username or "TorBox account"
+        av = Gtk.Label(label=account_name[0].upper())
+        av.add_css_class("avatar"); av.set_size_request(28, 28)
+        row.append(av)
+        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, hexpand=True)
+        info.append(Gtk.Label(label=account_name, xalign=0))
+        plan = Gtk.Label(label=PLAN_NAMES.get(self._user.plan, "Free"), xalign=0)
+        plan.add_css_class("count"); info.append(plan)
+        row.append(info)
+        btn = Gtk.Button(child=row, has_frame=False)
+        btn.set_tooltip_text("Account plan and usage details")
+        if self.active_page == "account": btn.add_css_class("active")
+        btn.connect("clicked", lambda *_: self._choose_page("account"))
+        return btn

@@ -1,0 +1,35 @@
+# DRAFT ONLY — pin all Python source versions and SHA-256 hashes before building.
+app-id: io.github.torboxmanager
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: torbox-manager
+finish-args:
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  # Narrow, static access to ~/Downloads only (the saved download folder must stay reachable after a restart).
+  # Anything else goes through the file-chooser portal. No home/host access.
+  - --filesystem=xdg-download
+  - --env=PYTHONUNBUFFERED=1
+modules:
+  - name: python-dependencies
+    buildsystem: simple
+    build-commands:
+      # Replace with pinned, vendored wheels/sdist sources and hashes for reproducible builds.
+      - python3 -m pip install --prefix=/app --no-deps 'requests>=2.31'
+      # PyGObject is expected from the GNOME runtime; do not pip-install it in this sandbox.
+    sources: []
+  - name: torbox-manager
+    buildsystem: simple
+    build-commands:
+      # This source entry points at the repository root when building from packaging/flatpak.
+      - python3 -m pip install --prefix=/app --no-deps --no-build-isolation .
+      - install -Dm644 packaging/io.github.torboxmanager.desktop /app/share/applications/io.github.torboxmanager.desktop
+      - install -Dm644 torbox_manager/data/icons/hicolor/scalable/apps/io.github.torboxmanager.svg /app/share/icons/hicolor/scalable/apps/io.github.torboxmanager.svg
+    sources:
+      - type: dir
+        path: ../..

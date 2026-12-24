@@ -1,0 +1,186 @@
+@define-color bg_app      #0b0c0e;
+@define-color bg_surface  #121417;
+@define-color bg_raised   #181b1f;
+@define-color border      #23272d;
+@define-color border_strong #2f343b;
+@define-color text        #e9ebee;
+@define-color text_muted  #8a9099;
+@define-color text_faint  #5c626b;
+
+@define-color accent       #f0a43a;
+@define-color accent_hover #ffc15c;
+@define-color accent_ink   #1b1204;
+@define-color accent_tint  rgba(240, 164, 58, 0.16);
+
+@define-color info         #6d8cff;
+@define-color info_tint    rgba(109, 140, 255, 0.16);
+@define-color warn         #e0a43a;
+@define-color warn_tint    rgba(224, 164, 58, 0.14);
+@define-color danger       #ef5b5b;
+@define-color danger_tint  rgba(239, 91, 91, 0.14);
+@define-color violet       #a78bfa;
+@define-color violet_tint  rgba(167, 139, 250, 0.14);
+@define-color olive        #9a9a4a;
+@define-color olive_tint   rgba(154, 154, 74, 0.16);
+
+window.torbox-manager {
+    background: @bg_app;
+    color: @text;
+    font-family: "Inter", "Cantarell", system-ui, sans-serif;
+    font-size: 13px;
+}
+
+headerbar.tbm-header {
+    background: @bg_surface;
+    border-bottom: 1px solid @border;
+    min-height: 46px;
+    padding: 0 10px;
+}
+
+.tbm-sidebar { background: @bg_app; border-right: 1px solid @border; }
+.tbm-sidebar .nav-item { border-radius: 8px; min-height: 0; padding: 3px 10px; color: @text_muted; }
+.tbm-sidebar .nav-item:hover { background: @bg_raised; color: @text; }
+.tbm-sidebar .nav-item.active { background: @accent_tint; color: @accent_hover; }
+.tbm-sidebar .section-label {
+    font-size: 11px; font-weight: 600; color: @text_faint;
+    letter-spacing: 0.04em; text-transform: uppercase; padding: 12px 10px 4px;
+}
+.tbm-sidebar .count { font-variant-numeric: tabular-nums; color: @text_faint; font-size: 11px; }
+
+.chip { border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 500; }
+.chip.ready       { background: @accent_tint;  color: @accent; }
+.chip.downloading { background: @info_tint;    color: @info; }
+.chip.seeding     { background: @violet_tint;  color: @violet; }
+.chip.queued      { background: alpha(@info, 0.10); color: @text_muted; }
+.chip.inactive    { background: @danger_tint;  color: @danger; }
+.chip.airlocked   { background: @olive_tint;   color: @olive; }
+.chip.warn        { background: @warn_tint;    color: @warn; }
+.chip.muted       { background: @bg_raised;    color: @text_muted; }
+
+.dot { border-radius: 999px; min-width: 8px; min-height: 8px; }
+.dot.active      { background: @accent; }
+.dot.ready       { background: @accent; }
+.dot.downloading { background: @info; }
+.dot.seeding     { background: @violet; }
+.dot.queued      { background: @text_faint; }
+.dot.inactive    { background: @danger; }
+.dot.airlocked   { background: @olive; }
+
+.speed-panel { background: @bg_surface; border-top: 1px solid @border; padding: 10px; }
+.speed-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.account-footer { border-top: 1px solid @border; padding: 8px 10px; }
+.avatar {
+    border-radius: 999px; min-width: 28px; min-height: 28px;
+    background: @accent_tint; color: @accent_hover; font-weight: 700; font-size: 12px;
+}
+
+.content-empty { color: @text_faint; }
+.content-empty .title { font-size: 18px; font-weight: 600; color: @text_muted; }
+
+.dot.torrent { background: @info; }
+.dot.usenet  { background: @violet; }
+.dot.web     { background: @warn; }
+
+/* Phase 2 onboarding and connectivity status */
+.onboarding .title { font-size: 20px; font-weight: 700; color: @text; }
+.onboarding-status { min-height: 18px; color: @text_muted; }
+.onboarding-status.ok { color: @accent; }
+.onboarding-status.bad { color: @danger; }
+banner > revealer > widget { background: @warn_tint; color: @warn; }
+
+/* Phase 3 download library */
+.library-title { font-size: 21px; font-weight: 700; color: @text; }
+.download-list { background: transparent; }
+.download-list row { background: @bg_surface; border: 1px solid @border; border-radius: 10px; margin: 3px 2px; }
+.download-list row:hover { background: @bg_raised; }
+.download-list row.checked,
+.download-list row:selected { background: @accent_tint; border-color: @accent; }
+.download-title { color: @text; font-weight: 600; }
+.download-meta { color: @text_muted; font-size: 11px; }
+.download-error { color: @danger; font-size: 12px; }
+.download-waiting { color: @warn; }
+.download-speed { color: @accent_hover; font-size: 11px; font-variant-numeric: tabular-nums; }
+.download-progress trough { min-height: 5px; }
+.download-progress progress { background: @accent; }
+.download-details { background: @bg_surface; border-left: 1px solid @border; padding: 8px; }
+
+/* Account card (TorBox-style): email, referral, totals, AirLock, 30-day usage */
+.account-card { background: @bg_surface; border: 1px solid @border; border-radius: 14px; padding: 18px 20px; }
+.account-email { font-weight: 700; font-size: 14px; padding-bottom: 2px; }
+.account-row-title { color: @text; }
+.account-accent { color: @accent; font-weight: 600; }
+.account-big { font-weight: 700; color: @accent; font-size: 14px; }
+.account-muted { color: @text_muted; }
+.account-caption { color: @text_faint; font-size: 11px; }
+.account-help { color: @text_faint; }
+button.account-copy { color: @accent; font-weight: 600; padding: 2px 8px; min-height: 24px; }
+
+
+/* Visual refresh: dashboard, poster-style library cards and compact transfer monitor */
+.visual-stat-card, .visual-panel { background: @bg_surface; border: 1px solid @border; border-radius: 14px; padding: 16px; }
+.visual-stat-title { color: @text_muted; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; }
+.visual-stat-value { color: @accent_hover; font-size: 28px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.visual-stat-icon { color: @accent; }
+.visual-breakdown-bar trough { min-height: 7px; border-radius: 99px; }
+.visual-breakdown-bar progress { background: @accent; border-radius: 99px; }
+.header-transfer-monitor { color: @accent_hover; font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; padding: 0 8px; }
+.library-grid-card { background: @bg_surface; border: 1px solid @border; border-radius: 12px; padding: 10px; min-width: 150px; min-height: 210px; }
+.library-grid-card:hover { background: @bg_raised; border-color: @border_strong; }
+.library-grid-art { background: @bg_raised; border-radius: 9px; min-height: 105px; padding: 12px; }
+.library-grid-icon { color: @accent; }
+
+/* 0.8 workspace polish */
+.visual-panel {
+    background: @bg_surface;
+    border: 1px solid @border;
+    border-radius: 14px;
+    padding: 14px;
+}
+.visual-stat-card {
+    background: linear-gradient(145deg, @bg_raised, @bg_surface);
+    border: 1px solid @border;
+    border-radius: 14px;
+    padding: 16px;
+}
+.library-grid-card {
+    background: @bg_surface;
+    border: 1px solid @border;
+    border-radius: 12px;
+    padding: 10px;
+}
+.library-grid-card:hover { border-color: @border_strong; background: @bg_raised; }
+.download-list row { border-bottom: 1px solid @border; }
+.download-list row:hover { background: alpha(@text, 0.035); }
+.section-label { color: @text_faint; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+.header-transfer-monitor { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* 0.8 workspace polish */
+.visual-panel {
+    background: @bg_surface;
+    border: 1px solid @border;
+    border-radius: 14px;
+    padding: 14px;
+}
+.visual-stat-card {
+    background: linear-gradient(145deg, @bg_raised, @bg_surface);
+    border: 1px solid @border;
+    border-radius: 14px;
+    padding: 16px;
+}
+.library-grid-card {
+    background: @bg_surface;
+    border: 1px solid @border;
+    border-radius: 12px;
+    padding: 10px;
+}
+.library-grid-card:hover { border-color: @border_strong; background: @bg_raised; }
+.download-list row { border-bottom: 1px solid @border; }
+.download-list row:hover { background: alpha(@text, 0.035); }
+.section-label { color: @text_faint; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+.header-transfer-monitor { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+
+/* Responsive library cards: let FlowBox calculate columns from the live width. */
+.library-grid-card { min-width: 0; min-height: 196px; }
+.library-grid-art { min-height: 92px; }
+.library-grid-card .download-title { min-width: 0; }
