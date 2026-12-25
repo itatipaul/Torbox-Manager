@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "torbox-manager"
-version = "0.9.0"
+version = "0.9.1"
 description = "Native Linux desktop client for TorBox"
 readme = "README.md"
 requires-python = ">=3.11"
