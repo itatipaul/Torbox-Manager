@@ -4,6 +4,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, Pango
 from ..models import StatusGroup
+from .live_panel import LivePanel
 
 
 def _card(title: str, value: str, subtitle: str, icon: str) -> Gtk.Box:
@@ -32,12 +33,14 @@ class DashboardPage(Gtk.Box):
         self.append(heading)
         self.cards = Gtk.Grid(column_spacing=12, row_spacing=12, hexpand=True)
         self.total = _card("LIBRARY ITEMS", "0", "Across torrents, Usenet and web", "folder-download-symbolic")
-        self.active = _card("ACTIVE", "0", "Currently downloading or seeding", "emblem-synchronizing-symbolic")
+        self.active = _card("ACTIVE", "0", "Downloading or seeding in TorBox’s cloud", "emblem-synchronizing-symbolic")
         self.ready = _card("READY", "0", "Available to download", "emblem-ok-symbolic")
         self.failed = _card("NEEDS ATTENTION", "0", "Inactive or paused items", "dialog-warning-symbolic")
         for i, card in enumerate((self.total, self.active, self.ready, self.failed)):
             self.cards.attach(card, i, 0, 1, 1)
         self.append(self.cards)
+        self.live = LivePanel()
+        self.append(self.live)
         self.summary = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.summary.add_css_class("visual-panel")
         label = Gtk.Label(label="Library breakdown", xalign=0); label.add_css_class("section-label"); self.summary.append(label)

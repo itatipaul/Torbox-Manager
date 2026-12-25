@@ -5,7 +5,8 @@ from datetime import datetime, date
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import GLib, Gtk
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk
 
 from ..account_stats import (airlock_dots, airlock_limit, airlock_percent, airlock_used, format_size, library_usage_points,
                              referral_link, usage_points_from_stats, weekly_totals, window_total)
@@ -62,6 +63,7 @@ class AccountPage(Gtk.Box):
         self.on_refresh = on_refresh
         self._referral_url = ""
         self.set_margin_top(20); self.set_margin_bottom(16); self.set_margin_start(22); self.set_margin_end(22)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         heading = Gtk.Box(spacing=10)
         title = Gtk.Label(label="Account", xalign=0, hexpand=True); title.add_css_class("library-title")
         heading.append(title)
@@ -72,18 +74,21 @@ class AccountPage(Gtk.Box):
         heading.append(self.diagnose_button)
         self.refresh_button = Gtk.Button(label="Refresh")
         self.refresh_button.connect("clicked", self._refresh_clicked)
-        heading.append(self.refresh_button); self.append(heading)
+        heading.append(self.refresh_button); column.append(heading)
         self.status = Gtk.Label(label="Account details are unavailable until refreshed.", xalign=0, wrap=True)
-        self.status.add_css_class("dim-label"); self.append(self.status)
+        self.status.add_css_class("dim-label"); column.append(self.status)
 
+        # Two equal panels that stack when the window is narrow.
+        panels = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=14,
+                             row_spacing=14, min_children_per_line=1, max_children_per_line=2, valign=Gtk.Align.START)
+        panels.append(self._build_card())
+        self.details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        self.details.add_css_class("account-card"); self.details.set_size_request(340, -1)
+        panels.append(self.details)
+        column.append(panels)
+        # Heading and panels share one centred width so their edges line up.
         scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, halign=Gtk.Align.CENTER)
-        scroll.set_child(page); self.append(scroll)
-        page.append(self._build_card())
-        self.expander = Gtk.Expander(label="Plan and account details")
-        self.details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.details.set_margin_top(8); self.expander.set_child(self.details)
-        page.append(self.expander)
+        scroll.set_child(Adw.Clamp(maximum_size=940, tightening_threshold=940, child=column)); self.append(scroll)
         self.update(None, [])
 
     # ---- card ----------------------------------------------------------------------------
@@ -107,7 +112,7 @@ class AccountPage(Gtk.Box):
 
     def _build_card(self) -> Gtk.Box:
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        card.add_css_class("account-card"); card.set_size_request(380, -1)
+        card.add_css_class("account-card"); card.set_size_request(340, -1)
         self.email = self._label("", "account-email", xalign=0.5, hexpand=True); card.append(self.email)
 
         self.copy_button = Gtk.Button(); self.copy_button.add_css_class("flat"); self.copy_button.add_css_class("account-copy")
@@ -133,7 +138,9 @@ class AccountPage(Gtk.Box):
 
         self.usage_total = self._label("—", "account-accent")
         card.append(Gtk.Separator())
-        card.append(self._row("30 Day Usage", self.usage_total, "Data used over the last 30 days."))
+        usage_row = self._row("30 Day Usage", self.usage_total, "Data used over the last 30 days.")
+        self.usage_title = usage_row.get_first_child(); self.usage_help = self.usage_title.get_next_sibling()
+        card.append(usage_row)
         self.chart = UsageChart()
         overlay = Gtk.Overlay(); overlay.set_child(self.chart)
         self.chart_note = self._label("", "account-caption", xalign=0.5, wrap=True)
@@ -182,6 +189,9 @@ class AccountPage(Gtk.Box):
         if not points and user is not None:      # TorBox sent no usage figures: estimate from the items added in the window
             points = library_usage_points(downloads); estimated = bool(points)
         weeks = weekly_totals(points) if points else []
+        self.usage_title.set_text("Added in last 30 days" if estimated else "30 Day Usage")
+        self.usage_help.set_tooltip_text("Total size of items added to your library. This is not data you transferred."
+                                         if estimated else "Data used over the last 30 days.")
         self.chart.set_points(weeks)
         if weeks:
             self.usage_total.set_text(format_size(window_total(points))); self.chart_note.set_text("")
@@ -216,27 +226,35 @@ class AccountPage(Gtk.Box):
         expiry = _get(user, "premium_expires_at", "expires_at", "expiry", "expiration", "subscription_expires_at")
         active_count = sum(1 for d in downloads if bool(_get(d, "active", "is_active")))
         total_slots = _get(user, "total_slots")
-        fields = [
-            ("Plan", plan),
-            ("Subscribed", _text(_get(user, "is_subscribed"))),
-            ("Plan expiry", _text(expiry)),
-            ("Active downloads", f"{active_count} / {len(downloads)}" if downloads else "0 (no downloads loaded)"),
-            ("Active slots", _text(_get(user, "active_slots"))),
-            ("Total slot capacity", _text(total_slots) if total_slots else "Not reported by TorBox"),
-            ("Extra concurrent slots", _text(_get(user, "additional_concurrent_slots"))),
-            ("Lifetime data downloaded", _bytes(_get(user, "total_bytes_downloaded"))),
-            ("Lifetime data uploaded", _bytes(_get(user, "total_bytes_uploaded"))),
-            ("Lifetime download count", _text(_get(user, "total_downloaded"))),
-            ("Torrent downloads", _text(_get(user, "torrents_downloaded"))),
-            ("Web downloads", _text(_get(user, "web_downloads_downloaded"))),
-            ("Usenet downloads", _text(_get(user, "usenet_downloads_downloaded"))),
-            ("Long-term storage", _text(_get(user, "long_term_storage"))),
+        groups = [
+            ("Plan", [
+                ("Plan", plan),
+                ("Subscribed", _text(_get(user, "is_subscribed"))),
+                ("Plan expiry", _text(expiry)),
+                ("Long-term storage", _text(_get(user, "long_term_storage"))),
+            ]),
+            ("Slots", [
+                ("Active downloads", f"{active_count} / {len(downloads)}" if downloads else "0 (no downloads loaded)"),
+                ("Active slots", _text(_get(user, "active_slots"))),
+                ("Total slot capacity", _text(total_slots) if total_slots else "Not reported by TorBox"),
+                ("Extra concurrent slots", _text(_get(user, "additional_concurrent_slots"))),
+            ]),
+            ("Lifetime", [
+                ("Lifetime data downloaded", _bytes(_get(user, "total_bytes_downloaded"))),
+                ("Lifetime data uploaded", _bytes(_get(user, "total_bytes_uploaded"))),
+                ("Torrent downloads", _text(_get(user, "torrents_downloaded"))),
+                ("Web downloads", _text(_get(user, "web_downloads_downloaded"))),
+                ("Usenet downloads", _text(_get(user, "usenet_downloads_downloaded"))),
+            ]),
         ]
-        for label, value in fields:
-            row = Gtk.Box(spacing=12)
-            name = Gtk.Label(label=label, xalign=0, hexpand=True); name.add_css_class("dim-label")
-            val = Gtk.Label(label=value, xalign=1, wrap=True); val.set_selectable(True)
-            row.append(name); row.append(val); self.details.append(row)
+        for index, (title, fields) in enumerate(groups):
+            if index: self.details.append(Gtk.Separator())
+            self.details.append(self._label(title, "account-email"))
+            for label, value in fields:
+                row = Gtk.Box(spacing=12)
+                name = Gtk.Label(label=label, xalign=0, hexpand=True); name.add_css_class("dim-label")
+                val = Gtk.Label(label=value, xalign=1, wrap=True); val.set_selectable(True)
+                row.append(name); row.append(val); self.details.append(row)
         if user is None:
             self.status.set_text("Account details unavailable. Connect and refresh to load account data.")
         else:

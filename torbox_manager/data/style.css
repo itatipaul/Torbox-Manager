@@ -57,6 +57,15 @@ headerbar.tbm-header {
 .chip.warn        { background: @warn_tint;    color: @warn; }
 .chip.muted       { background: @bg_raised;    color: @text_muted; }
 
+.status-icon.active { color: @warn; }
+.status-icon.ready { color: @accent; }
+.status-icon.downloading { color: @info; }
+.status-icon.seeding { color: @violet; }
+.status-icon.queued { color: @text_muted; }
+.status-icon.inactive { color: @danger; }
+.status-icon.airlocked { color: @olive; }
+.tbm-sidebar .nav-item.zero { opacity: 0.55; }
+.tbm-sidebar .nav-item.zero.active { opacity: 1; }
 .dot { border-radius: 999px; min-width: 8px; min-height: 8px; }
 .dot.active      { background: @accent; }
 .dot.ready       { background: @accent; }

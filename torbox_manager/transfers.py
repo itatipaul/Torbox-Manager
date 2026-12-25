@@ -106,6 +106,7 @@ class TransferManager:
         self._io_lock = threading.Lock()
         self._active_workers = 0
         self._submit_seq: dict[str, int] = {}
+        self._speed_at: dict[str, float] = {}
         self._seq_counter = 0
         self._condition = threading.Condition(self._lock)
         self._pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="torbox-download")
@@ -160,6 +161,12 @@ class TransferManager:
             return ahead + 1, self._active_workers, self.max_workers
     def list(self) -> list[Transfer]:
         with self._lock: return list(self.transfers.values())
+    def expire_stale_speeds(self, max_age: float = 3.0) -> None:
+        """A stalled connection sends no data, so its last measured speed must be cleared here."""
+        now = time.monotonic()
+        for t in self.list():
+            if t.speed and now - self._speed_at.get(t.id, 0.0) > max_age:
+                t.speed, t.eta = 0.0, None
     def pending_on_start(self) -> list[Transfer]:
         with self._lock: return [t for t in self.transfers.values() if t.state not in ("complete", "cancelled")]
     def load(self) -> list[Transfer]:
@@ -400,6 +407,7 @@ class TransferManager:
                                 t.speed = (t.received - last_bytes) / (now - last_time)
                                 t.eta = max(0, int((total - t.received) / t.speed)) if total and t.speed > 0 else None
                                 last_time, last_bytes = now, t.received
+                                self._speed_at[ident] = now
                                 self._emit_progress(t)
                         output.flush(); os.fsync(output.fileno())
                 except (_Paused, _Cancelled):
@@ -450,6 +458,8 @@ class TransferManager:
         m = re.match(r"bytes \d+-\d+/(\d+)$", value or "")
         return int(m.group(1)) if m else None
     def _retry_wait(self, attempt, ident, minimum=None):
+        t = self.transfers.get(ident)
+        if t: t.speed, t.eta = 0.0, None
         delay = min(2 ** attempt, 8)
         if minimum: delay = min(max(delay, minimum), 60)
         for _ in range(int(delay * 10)):

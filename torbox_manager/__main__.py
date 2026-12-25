@@ -111,6 +111,7 @@ class TorBoxManagerApp(Adw.Application):
             self.transfer_manager.close()
         Adw.Application.do_shutdown(self)
     def _on_connected(self, key, user):
+        if self._active_api_key and key != self._active_api_key: self._leave_account()
         backend = self.keystore.set(key); self.store.apply([], user); self._start_live(key)
         if backend == "file": self.win.set_banner("Secret Service unavailable; API key saved in a private 0600 config file.")
     def _resolve_link(self, kind, ident, file_id, zip_link=False):
@@ -259,11 +260,14 @@ class TorBoxManagerApp(Adw.Application):
         self._poll_generation+=1
         if self.poller:self.poller.stop();self.poller=None
     def _switch_key(self,*_):
+        """Open sign-in without touching the current account; Cancel returns to it."""
+        self.win.show_onboarding(cancellable=True)
+    def _leave_account(self):
         self._stop_poller(); self._transitions.reset(); self._pause_active_transfers()
         self._active_api_key = None
         self._automation_resume_attempted.clear(); self._automation_download_attempted.clear()
         self.win.disconnect_webdav()
-        self.keystore.clear();self.store.clear();self.win.set_banner(None);self.win.show_onboarding()
+        self.keystore.clear();self.store.clear();self.win.set_banner(None)
 def main(argv: list[str] | None = None) -> int:
     configure_logging()
     parser=argparse.ArgumentParser(prog="torbox-manager", description=f"Unofficial TorBox client {__version__}")

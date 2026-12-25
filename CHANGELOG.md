@@ -1,3 +1,12 @@
+## Unreleased
+
+- Changing the API key no longer signs you out until a new one is accepted; Cancel goes back.\n- Fixed filters staying ticked after being cleared.\n- Sign-in uses one Connect button and your accent colour; clearer usage and Active labels.\n- Sidebar status filters now have icons; empty statuses are dimmed.
+- The sign-in screen now has minimise, maximise and close buttons.
+- Account page now uses two aligned panels and follows the chosen accent colour.
+- Added a Live transfers panel to Overview with per-download progress and speeds.
+- Separated TorBox cloud and this-PC speeds; speed graphs now sample once a second.
+- Stalled and retrying downloads no longer show an old speed.
+
 ## 0.9.0 — Public beta preparation
 
 - Prepared the source tree for a public, Linux-first GPL-3.0 community release.

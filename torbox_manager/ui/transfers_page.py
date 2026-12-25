@@ -121,9 +121,12 @@ class TransfersPage(Gtk.Box):
         active = [r.transfer for r in transfers if r.transfer.state == "downloading"]
         speed = sum(max(0.0, float(t.speed or 0)) for t in active)
         self.speed_label.set_text(self._rate(speed))
-        self.speed_graph.push(speed)
         queued = sum(r.transfer.state == "queued" for r in transfers)
         self.summary_label.set_text(f"{len(active)} active · {queued} queued · {len(transfers)} total")
+    def sample(self) -> None:
+        """Refresh the rate and add one graph point. Called once a second."""
+        self._update_summary()
+        self.speed_graph.push(sum(max(0.0, float(r.transfer.speed or 0)) for r in self._rows.values() if r.transfer.state == "downloading"))
     def _sync_empty(self) -> None:
         self.stack.set_visible_child_name("list" if self._rows else "empty")
         self.clear_btn.set_sensitive(bool(self._rows))

@@ -24,6 +24,7 @@ from ..validation import ItemKind, classify_line, read_upload
 from .add_dialog import AddDialog
 from .download_row import DetailsPanel, DownloadRow
 from ..formatting import fmt_size
+from ..theme import LIGHT_ACCENTS, light_css
 from .onboarding import OnboardingPage
 from .sidebar import Sidebar
 from .transfers_page import TransfersPage
@@ -34,6 +35,7 @@ from .tools_page import ToolsPage
 from .webdav_page import WebDAVPage
 from .feeds_page import FeedsPage
 from .visual_pages import DashboardPage, GridCard
+from ..live import live_items
 
 OP_DONE = {"pause": "Paused", "resume": "Resumed", "delete": "Deleted", "reannounce": "Reannounced"}
 OP_LABEL = (("pause", "Pause"), ("resume", "Resume"), ("delete", "Delete"), ("reannounce", "Reannounce"))
@@ -78,14 +80,21 @@ class MainWindow(Adw.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.onboarding = OnboardingPage(client_factory)
         self.stack.add_named(self._build_shell(), "shell")
-        self.stack.add_named(self.onboarding, "onboarding")
+        # The sign-in screen needs its own title bar for minimise, maximise, close and dragging.
+        signin = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        signin_bar = Gtk.HeaderBar(); signin_bar.add_css_class("tbm-header"); signin_bar.set_show_title_buttons(True)
+        signin_bar.set_title_widget(Gtk.Label(label="TorBox Manager"))
+        signin.append(signin_bar); signin.append(self.onboarding)
+        self.stack.add_named(signin, "onboarding")
         self.set_content(self.stack)
         self._install_keyboard_shortcuts()
         self._install_drop_targets()
         self._library_layout_mode = None
         self._activity_events = []
         self._visual_css = None
+        self._appearance_theme_handler = None
         GLib.timeout_add(500, self._adapt_library_layout)
+        GLib.timeout_add(1000, self._sample_speeds)
 
     def _install_keyboard_shortcuts(self):
         controller = Gtk.EventControllerKey()
@@ -120,8 +129,9 @@ class MainWindow(Adw.ApplicationWindow):
     def show_shell(self):
         self.stack.set_visible_child_name("shell"); self.refresh()
         if self._last_page != "dashboard": self.show_page(self._last_page)
-    def show_onboarding(self, message=""):
-        self.onboarding.reset(message); self.stack.set_visible_child_name("onboarding"); self.onboarding.entry.grab_focus()
+    def show_onboarding(self, message="", cancellable=False):
+        self.onboarding.reset(message); self.onboarding.cancel_btn.set_visible(cancellable)
+        self.onboarding.on_cancel = self.show_shell; self.stack.set_visible_child_name("onboarding"); self.onboarding.entry.grab_focus()
     def set_banner(self, text: str | None):
         self.banner.set_title(text or ""); self.banner.set_revealed(bool(text))
     def toast(self, text: str) -> None:
@@ -134,18 +144,49 @@ class MainWindow(Adw.ApplicationWindow):
         self._refresh_library()
         if hasattr(self, "dashboard_page"):
             self.dashboard_page.update(list(self.store.items.values()), self.store.user, self.store.last_update, self._activity_events)
-        if hasattr(self, "header_transfer_monitor"):
-            dl = sum(d.download_speed for d in self.store.items.values()); ul = sum(d.upload_speed for d in self.store.items.values())
-            self.header_transfer_monitor.set_text(f"↓ {self._format_rate(dl)}   ↑ {self._format_rate(ul)}")
+        self._update_global_transfer_speeds()
         if hasattr(self, "account_page"):
             self.account_page.update(self.store.user, list(self.store.items.values()))
         if hasattr(self, "automations_page") and self.settings:
             self.automations_page.update_settings(self.settings)
         when = self.store.last_update.astimezone().strftime("%H:%M:%S") if self.store.last_update else "Waiting for TorBox…"
         self.updated_label.set_text(f"Updated {when}" if self.store.last_update else when)
+    def _local_transfers(self) -> list:
+        manager = self.transfer_manager
+        return [t for t in manager.list() if t.state == "downloading"] if manager else []
+
+    def _combined_transfer_speeds(self) -> tuple[float, float]:
+        """Combine TorBox-reported speeds with locally streamed file transfers."""
+        dl, ul = self.store.total_speeds()
+        return dl + sum(max(0.0, float(t.speed or 0.0)) for t in self._local_transfers()), ul
+
+    def _update_global_transfer_speeds(self) -> None:
+        dl, ul = self._combined_transfer_speeds()
+        cloud = self.store.total_speeds()[0]
+        local = max(0.0, dl - cloud)
+        split = f"Cloud ↓ {self._format_rate(cloud)}   This PC ↓ {self._format_rate(local)}"
+        if hasattr(self, "header_transfer_monitor"):
+            self.header_transfer_monitor.set_text(f"↓ {self._format_rate(dl)}   ↑ {self._format_rate(ul)}")
+            self.header_transfer_monitor.set_tooltip_text(split)
+        active = self._local_transfers()
+        if hasattr(self, "sidebar"):
+            self.sidebar.update_transfer_speeds(dl, ul, active)
+            self.sidebar.set_speed_tooltip(split)
+        if hasattr(self, "dashboard_page"):
+            self.dashboard_page.live.update(live_items(self.store.items.values(), active), cloud, local, ul)
+
+    def _sample_speeds(self) -> bool:
+        """Once a second: clear stalled speeds, refresh the labels, add one point to each graph."""
+        if self.transfer_manager: self.transfer_manager.expire_stale_speeds()
+        self._update_global_transfer_speeds()
+        if hasattr(self, "sidebar"): self.sidebar.sample(self._combined_transfer_speeds()[0])
+        if hasattr(self, "transfers_page"): self.transfers_page.sample()
+        return True
+
     def _update_sidebar(self) -> None:
         self.sidebar.transfer_count = self.transfers_page.unfinished_count()
         self.sidebar.update(self.store)
+        self._update_global_transfer_speeds()
     def _queue_sidebar_update(self) -> None:
         """Rebuild the sidebar on the next idle: never destroy a button inside its own click handler."""
         if self._sidebar_pending: return
@@ -293,14 +334,18 @@ class MainWindow(Adw.ApplicationWindow):
         self.sort_descending = button.get_active()
         self._refresh_library()
     def _on_dashboard_filter(self, *_args):
+        if getattr(self, "_syncing_filters", False): return
         self.dashboard_filters = {key for key, button in self.filter_checks.items() if button.get_active()}
         self.filter_key = "all"
         self.sidebar.active_filter = "all"
         self.sidebar.active_page = "library"
         self._refresh_library(); self._queue_sidebar_update()
     def _sync_filter_checks(self):
+        wanted = set(self.dashboard_filters)
+        self._syncing_filters = True
         for key, button in getattr(self, "filter_checks", {}).items():
-            button.set_active(key in self.dashboard_filters)
+            button.set_active(key in wanted)
+        self._syncing_filters = False
     def _request_library_refresh(self, *_args):
         if self._refresh_click_pending: return
         self._refresh_click_pending = True
@@ -514,7 +559,11 @@ class MainWindow(Adw.ApplicationWindow):
         if hasattr(self, "webdav_page"):
             self.webdav_page.disconnect()
     def on_transfer_update(self, transfer) -> None:
-        if self.transfers_page.update_transfer(transfer): self._queue_sidebar_update()
+        changed = self.transfers_page.update_transfer(transfer)
+        # Progress callbacks arrive throughout a download, not only on state changes.
+        # Keep the header and sidebar totals in sync with the active local transfers.
+        self._update_global_transfer_speeds()
+        if changed: self._queue_sidebar_update()
     def _request_refresh(self, *, bypass_cache: bool = False) -> None:
         if self.on_refresh_requested: self.on_refresh_requested(bypass_cache)
     def _run_async(self, work, success=None, done=None, failure=None):
@@ -1023,16 +1072,61 @@ class MainWindow(Adw.ApplicationWindow):
 
     # ---- preferences ----------------------------------------------------------------------
     def _apply_appearance(self):
-        if not self.settings: return
+        if not self.settings:
+            return
         manager = Adw.StyleManager.get_default()
-        manager.set_color_scheme({"dark": Adw.ColorScheme.FORCE_DARK, "light": Adw.ColorScheme.FORCE_LIGHT, "system": Adw.ColorScheme.DEFAULT}.get(self.settings.theme, Adw.ColorScheme.FORCE_DARK))
-        colours = {"green":"#10b981", "blue":"#60a5fa", "purple":"#a78bfa", "orange":"#f0a43a", "rose":"#fb7185"}
-        accent = colours.get(self.settings.accent, colours["green"])
-        css = f".tbm-sidebar .nav-item.active {{ background: alpha({accent}, 0.16); color: {accent}; }} .download-progress progress {{ background: {accent}; }} .visual-stat-value, .visual-stat-icon, .header-transfer-monitor {{ color: {accent}; }} .avatar {{ background: alpha({accent}, 0.16); color: {accent}; }}"
-        if self._visual_css is None: self._visual_css = Gtk.CssProvider()
+        schemes = {
+            "dark": Adw.ColorScheme.FORCE_DARK,
+            "light": Adw.ColorScheme.FORCE_LIGHT,
+            "system": Adw.ColorScheme.DEFAULT,
+        }
+        manager.set_color_scheme(schemes.get(self.settings.theme, Adw.ColorScheme.FORCE_DARK))
+
+        # In System mode, rebuild our overrides whenever the desktop preference
+        # changes.  Keep one handler for the lifetime of this window.
+        if self._appearance_theme_handler is None:
+            self._appearance_theme_handler = manager.connect(
+                "notify::dark", lambda *_args: self._apply_appearance()
+            )
+
+        dark = manager.get_dark()
+        dark_accents = {
+            "green": "#10b981", "blue": "#60a5fa", "purple": "#a78bfa",
+            "orange": "#f0a43a", "rose": "#fb7185",
+        }
+        accent = dark_accents["green"]
+        accent_hover = accent
+        if dark:
+            accent = dark_accents.get(self.settings.accent, dark_accents["green"])
+            accent_hover = accent
+            css = ""
+        else:
+            accent, accent_hover = LIGHT_ACCENTS.get(self.settings.accent, LIGHT_ACCENTS["green"])
+            stylesheet = Path(__file__).resolve().parent.parent / "data" / "style.css"
+            try:
+                base_css = stylesheet.read_text(encoding="utf-8")
+            except OSError as exc:
+                print(f"warning: could not load light theme stylesheet: {exc}")
+                base_css = ""
+            css = light_css(base_css, accent, accent_hover)
+
+        css += (
+            f"\n.tbm-sidebar .nav-item.active {{ background: alpha({accent}, 0.16); color: {accent}; }}"
+            f"\n.download-progress progress {{ background: {accent}; }}"
+            f"\n.visual-stat-value, .visual-stat-icon, .header-transfer-monitor {{ color: {accent}; }}"
+            f"\n.account-accent, .account-big, button.account-copy, .account-graphic, .status-icon.ready {{ color: {accent}; }}"
+            f"\n.onboarding button.suggested-action {{ background: {accent}; color: @accent_ink; }}"
+            f"\n.onboarding button.link, .onboarding button.link label {{ color: {accent}; }}"
+            f"\n.avatar {{ background: alpha({accent}, 0.16); color: {accent}; }}"
+        )
+        if self._visual_css is None:
+            self._visual_css = Gtk.CssProvider()
         self._visual_css.load_from_data(css.encode())
         display = Gdk.Display.get_default()
-        if display: Gtk.StyleContext.add_provider_for_display(display, self._visual_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2)
+        if display:
+            Gtk.StyleContext.add_provider_for_display(
+                display, self._visual_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2
+            )
 
     def show_preferences(self):
         settings = self.settings or Settings()
@@ -1123,7 +1217,9 @@ class MainWindow(Adw.ApplicationWindow):
         main.append(self.banner)
         self.content = Gtk.Stack(hexpand=True, vexpand=True)
         self.dashboard_page = DashboardPage(on_open_library=self.show_library)
-        self.content.add_named(self.dashboard_page, "dashboard")
+        dashboard_scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+        dashboard_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); dashboard_scroll.set_child(self.dashboard_page)
+        self.content.add_named(dashboard_scroll, "dashboard")
         self.content.add_named(self._library_page(), "library")
         self.transfers_page = TransfersPage(on_report=self.toast); self.content.add_named(self.transfers_page, "transfers")
         self.account_page = AccountPage(on_refresh=self._request_refresh); self.content.add_named(self.account_page, "account")

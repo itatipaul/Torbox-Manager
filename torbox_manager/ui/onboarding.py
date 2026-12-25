@@ -23,6 +23,7 @@ class OnboardingPage(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, hexpand=True, vexpand=True)
         self._factory = client_factory
         self.on_connected = None
+        self.on_cancel = None
         self._tested = None
         self._testing = False
         self._device_cancel: Event | None = None
@@ -55,16 +56,24 @@ class OnboardingPage(Gtk.Box):
         self.entry.connect("changed", lambda *_: self._invalidate())
         col.append(self.entry)
         self.status = Gtk.Label(label="", wrap=True, xalign=0.5); self.status.add_css_class("onboarding-status"); col.append(self.status)
-        row = Gtk.Box(spacing=8, halign=Gtk.Align.END)
-        self.test_btn = Gtk.Button(label="Test connection"); self.test_btn.connect("clicked", lambda *_: self._test())
-        self.save_btn = Gtk.Button(label="Save and continue", sensitive=False); self.save_btn.add_css_class("suggested-action"); self.save_btn.connect("clicked", lambda *_: self._save())
-        row.append(self.test_btn); row.append(self.save_btn); col.append(row); self.append(col)
+        self.connect_btn = Gtk.Button(label="Connect"); self.connect_btn.add_css_class("suggested-action")
+        self.connect_btn.connect("clicked", lambda *_: self._test()); col.append(self.connect_btn)
+        self.cancel_btn = Gtk.Button(label="Cancel", visible=False)
+        self.cancel_btn.connect("clicked", lambda *_: self._cancel()); col.append(self.cancel_btn)
+        for label in (self.status, self.device_status):      # empty messages take no space
+            label.set_visible(False)
+            label.connect("notify::label", lambda item, *_: item.set_visible(bool(item.get_label())))
+        self.append(col)
+    def _cancel(self):
+        self._test_cancelled = self._testing
+        self.reset()
+        if self.on_cancel: self.on_cancel()
     def _invalidate(self, *_):
         self._tested = None
-        self.save_btn.set_sensitive(False)
+        self.status.set_text(""); self.status.remove_css_class("ok"); self.status.remove_css_class("bad")
     def reset(self, message=""):
         self._cancel_device_login()
-        self.entry.set_text(""); self._tested = None; self.save_btn.set_sensitive(False)
+        self.entry.set_text(""); self._tested = None
         self.status.set_text(message); self.status.remove_css_class("ok")
         if message: self.status.add_css_class("bad")
         else: self.status.remove_css_class("bad")
@@ -133,25 +142,26 @@ class OnboardingPage(Gtk.Box):
         key = self.entry.get_text().strip()
         if not key:
             self.status.set_text("Paste your API key first."); self.status.add_css_class("bad"); return
-        self._testing = True; self._test_key = key
-        self.test_btn.set_sensitive(False); self.entry.set_sensitive(False); self.save_btn.set_sensitive(False)
-        self.status.remove_css_class("bad"); self.status.set_text("Checking…")
+        self._testing = True; self._test_key = key; self._test_cancelled = False
+        self.connect_btn.set_sensitive(False); self.entry.set_sensitive(False)
+        self.status.remove_css_class("bad"); self.status.remove_css_class("ok"); self.status.set_text("Checking…")
         def work():
             try: result, error = self._factory(key).user_me(), None
             except Exception as exc: result, error = None, exc
             GLib.idle_add(self._complete_test, key, result, error)
         threading.Thread(target=work, name="torbox-key-test", daemon=True).start()
     def _complete_test(self, key, user, error):
-        self._testing = False; self.test_btn.set_sensitive(True); self.entry.set_sensitive(True)
+        self._testing = False; self.connect_btn.set_sensitive(True); self.entry.set_sensitive(True)
+        if getattr(self, "_test_cancelled", False): self.status.set_text(""); return False
         # Prevent a late result from authorizing a changed key.
         if self.entry.get_text().strip() != key:
-            self._tested = None; self.save_btn.set_sensitive(False); self.status.set_text("Key changed; test it again."); return False
+            self._tested = None; self.status.set_text("Key changed; test it again."); return False
         if error:
-            self._tested = None; self.save_btn.set_sensitive(False); self.status.set_text(friendly(error)); self.status.add_css_class("bad"); return False
+            self._tested = None; self.status.set_text(friendly(error)); self.status.add_css_class("bad"); return False
         self._tested = (key, user)
         who = user.email or user.username or "your account"
         self.status.remove_css_class("bad"); self.status.add_css_class("ok")
         self.status.set_text(f"Connected as {who} · {PLAN_NAMES.get(user.plan, 'Free')}")
-        self.save_btn.set_sensitive(True); return False
+        self._save(); return False
     def _save(self):
         if self._tested and self.on_connected: self.on_connected(*self._tested)
