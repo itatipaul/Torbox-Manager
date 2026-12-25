@@ -4,7 +4,10 @@ from __future__ import annotations
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk  # noqa: E402
+from pathlib import Path  # noqa: E402
+from gi.repository import Gdk, Gtk  # noqa: E402
+
+_ICON_DIR = str(Path(__file__).resolve().parent.parent / "data" / "icons")
 
 
 from ..models import Download, PLAN_NAMES, StatusGroup, UserInfo  # noqa: E402
@@ -23,6 +26,11 @@ class Sidebar(Gtk.Box):
     def __init__(self, downloads: list[Download] | None = None, user: UserInfo | None = None, on_filter=None, on_navigate=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, width_request=178)
         self.add_css_class("tbm-sidebar")
+        display = Gdk.Display.get_default()
+        if display:
+            theme = Gtk.IconTheme.get_for_display(display)
+            if _ICON_DIR not in (theme.get_search_path() or []):
+                theme.add_search_path(_ICON_DIR)
         self.set_hexpand(False)
         self._downloads = downloads or []
         self._user = user or UserInfo()
@@ -113,6 +121,8 @@ class Sidebar(Gtk.Box):
 
     def _nav_row(self, label: str, count: int, page: str | None) -> Gtk.Button:
         row = Gtk.Box(spacing=8)
+        icon = {"dashboard": "overview"}.get(page, page)
+        row.append(Gtk.Image.new_from_icon_name(f"tbm-{icon}-symbolic"))
         row.append(Gtk.Label(label=label, xalign=0, hexpand=True))
         if count:
             c = Gtk.Label(label=str(count)); c.add_css_class("count"); row.append(c)
@@ -132,7 +142,10 @@ class Sidebar(Gtk.Box):
 
     def _filter_row(self, label: str, style_class: str, count: int) -> Gtk.Button:
         row = Gtk.Box(spacing=8)
-        row.append(Dot(style_class))
+        if style_class in ("torrent", "usenet", "web"):
+            row.append(Gtk.Image.new_from_icon_name(f"tbm-{style_class}-symbolic"))
+        else:
+            row.append(Dot(style_class))
         row.append(Gtk.Label(label=label, xalign=0, hexpand=True))
         c = Gtk.Label(label=str(count)); c.add_css_class("count"); row.append(c)
         btn = Gtk.Button(child=row, has_frame=False)

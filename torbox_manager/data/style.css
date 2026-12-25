@@ -1,7 +1,7 @@
-@define-color bg_app      #0b0c0e;
-@define-color bg_surface  #121417;
-@define-color bg_raised   #181b1f;
-@define-color border      #23272d;
+@define-color bg_app      #000000;
+@define-color bg_surface  #080808;
+@define-color bg_raised   #131313;
+@define-color border      #1d1d1f;
 @define-color border_strong #2f343b;
 @define-color text        #e9ebee;
 @define-color text_muted  #8a9099;

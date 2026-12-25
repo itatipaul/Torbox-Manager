@@ -23,6 +23,7 @@ from .layout import library_layout_mode, library_grid_columns
 from ..validation import ItemKind, classify_line, read_upload
 from .add_dialog import AddDialog
 from .download_row import DetailsPanel, DownloadRow
+from ..formatting import fmt_size
 from .onboarding import OnboardingPage
 from .sidebar import Sidebar
 from .transfers_page import TransfersPage
@@ -213,7 +214,8 @@ class MainWindow(Adw.ApplicationWindow):
         downloads = list(self.store.items.values())
         filter_selection = self.dashboard_filters if self.dashboard_filters else self.filter_key
         visible = filter_downloads(downloads, filter_selection, self.query, self.sort_by, self.sort_descending)
-        self.results_label.set_text(f"{len(visible)} of {len(downloads)} downloads")
+        total_size = sum(d.size for d in visible)
+        self.results_label.set_text(f"{len(visible)} of {len(downloads)} downloads" + (f" · {fmt_size(total_size)}" if total_size else ""))
         if hasattr(self, "grid_box") and self.library_view == "grid": self._refresh_grid(visible)
         if not visible:
             self._clear_rows()

@@ -1,5 +1,6 @@
 """Compact download row and the selected-item details panel."""
 from __future__ import annotations
+import re
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, Pango
@@ -17,6 +18,27 @@ def status_label(download: Download) -> str:
         return "Checking" if "check" in download.state.casefold() else "Downloading"
     if download.status_group == StatusGroup.SEEDING: return "Seeding"
     return "Ready"
+
+_EXTENSIONS = {
+    "video-x-generic-symbolic": ("mkv", "mp4", "avi", "mov", "webm", "m4v", "ts"),
+    "audio-x-generic-symbolic": ("mp3", "flac", "m4a", "ogg", "opus", "wav"),
+    "media-optical-symbolic": ("iso", "img"),
+    "package-x-generic-symbolic": ("zip", "rar", "7z", "tar", "gz", "xz"),
+    "x-office-document-symbolic": ("pdf", "epub", "mobi", "cbz", "cbr"),
+    "image-x-generic-symbolic": ("jpg", "jpeg", "png", "gif", "webp"),
+}
+
+def content_icon(download: Download) -> str:
+    """Pick an icon from the largest file, falling back to the download name."""
+    largest = max(download.files, key=lambda f: f.size, default=None)
+    name = (largest.name if largest else download.name).casefold()
+    extension = name.rsplit(".", 1)[-1]
+    icon = next((i for i, exts in _EXTENSIONS.items() if extension in exts), None)
+    title = download.name.casefold()
+    if icon in (None, "video-x-generic-symbolic"):
+        if re.search(r"\bs\d{1,2}(e\d{1,3})?\b|\bseason\b", title): return "video-display-symbolic"
+        if icon is None and re.search(r"\b(720p|1080p|2160p)\b", title): return "video-x-generic-symbolic"
+    return icon or "folder-symbolic"
 
 def _clear(box: Gtk.Box) -> None:
     child = box.get_first_child()
@@ -89,12 +111,12 @@ class DownloadRow(Gtk.ListBoxRow):
         self.download = download; self._build()
     def _build(self) -> None:
         download = self.download
-        root=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7,hexpand=True)
-        root.set_margin_top(10); root.set_margin_bottom(10); root.set_margin_start(12); root.set_margin_end(12)
+        root=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2,hexpand=True)
+        root.set_margin_top(5); root.set_margin_bottom(5); root.set_margin_start(12); root.set_margin_end(12)
         top=Gtk.Box(spacing=10)
-        icon=Gtk.Image.new_from_icon_name({"torrent":"folder-download-symbolic","usenet":"network-server-symbolic","web":"web-browser-symbolic"}.get(download.kind.value,"folder-download-symbolic"))
-        icon.set_pixel_size(24); icon.set_valign(Gtk.Align.START); top.append(icon)
-        center=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=3,hexpand=True)
+        icon=Gtk.Image.new_from_icon_name(content_icon(download))
+        icon.set_pixel_size(18); icon.set_valign(Gtk.Align.CENTER); top.append(icon)
+        center=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=1,hexpand=True)
         title=Gtk.Label(label=download.name,xalign=0,hexpand=True,ellipsize=Pango.EllipsizeMode.END); title.add_css_class("download-title"); center.append(title)
         meta_text=f"{download.kind.value.title()} · {fmt_size(download.size)}"
         if download.created_at: meta_text += " · Added: " + fmt_datetime(download.created_at)
@@ -108,10 +130,10 @@ class DownloadRow(Gtk.ListBoxRow):
             meta_text += " · " + expiry
         if download.tags: meta_text += " · "+", ".join(download.tags)
         meta=Gtk.Label(label=meta_text,xalign=0,ellipsize=Pango.EllipsizeMode.END); meta.add_css_class("download-meta"); center.append(meta)
-        bar=Gtk.ProgressBar(show_text=True,hexpand=True); bar.set_fraction(max(0,min(1,download.progress))); bar.set_text(f"{download.progress*100:.0f}%"); bar.add_css_class("download-progress")
-        if download.status_group!=StatusGroup.QUEUED: center.append(bar)
+        bar=Gtk.ProgressBar(show_text=False,hexpand=True); bar.set_fraction(max(0,min(1,download.progress))); bar.add_css_class("download-progress")
+        if download.status_group!=StatusGroup.QUEUED and not download.is_ready: center.append(bar)
         top.append(center)
-        right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5,halign=Gtk.Align.END)
+        right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2,halign=Gtk.Align.END,valign=Gtk.Align.CENTER)
         right.append(Chip(status_label(download),download.status_group.value))
         speed=fmt_speed(download.download_speed)
         if download.upload_speed: speed+=("  ↑ "+fmt_speed(download.upload_speed)) if speed else "↑ "+fmt_speed(download.upload_speed)
