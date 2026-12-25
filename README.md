@@ -10,15 +10,17 @@ The project is being prepared for a public Linux-first release. Contributions, b
 
 ## Screenshots
 
-<img width="1920" height="1043" alt="signin" src="https://github.com/user-attachments/assets/1a043d8b-b90d-45ed-9d27-9f9577c970f3" />
+<img width="1920" height="1044" alt="image" src="https://github.com/user-attachments/assets/160e93d2-6bfa-4780-9788-087ae8bd7fd7" />
 
-<img width="1915" height="997" alt="overview" src="https://github.com/user-attachments/assets/6f7736ac-85e7-44d5-ad7b-49f525c5aaec" />
+<img width="1920" height="997" alt="image" src="https://github.com/user-attachments/assets/cb3186fc-d557-475e-b300-bcd996af5587" />
 
-<img width="1920" height="999" alt="library" src="https://github.com/user-attachments/assets/6486cba8-17d0-413f-a26b-546d2b88e3f2" />
+<img width="1920" height="995" alt="image" src="https://github.com/user-attachments/assets/ce23c311-8e74-4409-baf5-2bb80d5acda0" />
 
-<img width="1920" height="997" alt="library-details" src="https://github.com/user-attachments/assets/89364360-9f95-4fdc-ad15-48a0b63f1dfe" />
+<img width="1920" height="992" alt="image" src="https://github.com/user-attachments/assets/45ddb532-ba15-4dc6-a30e-f28de245fb7f" />
 
-<img width="1920" height="999" alt="preferences" src="https://github.com/user-attachments/assets/5652d010-0c33-4907-a628-826d16967db4" />
+<img width="1920" height="994" alt="image" src="https://github.com/user-attachments/assets/fd45e050-441b-4ac7-b5d1-e8895dd2ba44" />
+
+<img width="1920" height="999" alt="image" src="https://github.com/user-attachments/assets/8384e79c-5a4a-416d-bcbd-f7c4bcb208e0" />
 
 
 ## Run
